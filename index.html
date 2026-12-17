@@ -17,11 +17,11 @@
       --success: #16a34a;
       --warning: #d97706;
       --danger: #dc2626;
+      --zoom: #0b5cff;
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
 
-    /* علامة مائية تغطي الصفحة بالكامل دون التأثير على النقر أو التمرير */
     #edrak-watermark {
       position: fixed;
       inset: -50%;
@@ -51,7 +51,7 @@
       position: sticky; top: 0; z-index: 100;
     }
     header h1 { margin: 0; font-size: 1.2rem; }
-    .container { max-width: 900px; margin: 20px auto; padding: 0 15px; position: relative; z-index: 1; }
+    .container { max-width: 920px; margin: 20px auto; padding: 0 15px; position: relative; z-index: 1; }
     .card {
       background: var(--card); border-radius: 12px; padding: 20px;
       margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
@@ -65,6 +65,7 @@
     button:hover { background: var(--primary-dark); }
     .btn-success { background: var(--success); }
     .btn-danger { background: var(--danger); }
+    .btn-zoom { background: var(--zoom); color: #fff; text-decoration: none; display: inline-block; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; margin-top: 6px; }
     .btn-sm { width: auto; padding: 6px 12px; font-size: 0.85rem; margin: 4px 2px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
     .tab-btn { flex: 1; background: #e2e8f0; color: var(--text); min-width: 100px; }
@@ -92,26 +93,42 @@
       margin-bottom: 14px;
     }
     .payment-number-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-top: 6px;
     }
     .payment-number {
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: var(--primary-dark);
-      direction: ltr;
-      display: inline-block;
+      font-size: 1.1rem; font-weight: 800; color: var(--primary-dark);
+      direction: ltr; display: inline-block;
     }
-    .copy-btn {
-      width: auto;
-      margin: 0;
-      padding: 6px 14px;
-      font-size: 0.85rem;
-      background: var(--primary);
+    .copy-btn { width: auto; margin: 0; padding: 6px 14px; font-size: 0.85rem; background: var(--primary); }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .stat-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+      padding: 12px; text-align: center;
+    }
+    .stat-box .val { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); margin-top: 4px; }
+
+    .filter-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px; margin-bottom: 12px;
+    }
+    .filter-row input, .filter-row select { margin: 0; }
+
+    .zoom-box {
+      background: #eef4ff; border: 1px solid #93c5fd; border-radius: 8px;
+      padding: 10px 12px; margin-top: 10px;
+    }
+    .wallet-box {
+      background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 16px;
+    }
+    .lesson-video {
+      width: 100%; max-width: 560px; aspect-ratio: 16 / 9;
+      border: 0; border-radius: 8px; margin-top: 6px; display: block;
     }
   </style>
 </head>
@@ -168,9 +185,9 @@
     <div class="card">
       <h2>🛠️ لوحة تحكم الأدمن</h2>
       <div class="tabs">
-        <button class="tab-btn active" onclick="loadAdminTeachers()">طلبات المدرسين</button>
-        <button class="tab-btn" onclick="loadAdminCourses()">مراجعة الكورسات</button>
-        <button class="tab-btn" onclick="loadAdminEnrollments()">طلبات الدفع</button>
+        <button class="tab-btn active" onclick="loadAdminTeachers(this)">طلبات المدرسين</button>
+        <button class="tab-btn" onclick="loadAdminCourses(this)">مراجعة الكورسات</button>
+        <button class="tab-btn" onclick="loadAdminEnrollments(this)">طلبات الدفع والعمولات</button>
       </div>
       <div id="admin-content"></div>
     </div>
@@ -183,18 +200,27 @@
     </div>
     <div id="teacher-dashboard" class="hidden">
       <div class="card">
+        <h3>💼 رقم محفظة استلام مستحقاتك</h3>
+        <div class="wallet-box">
+          <p style="margin:0 0 8px;">أدخل رقم المحفظة الإلكترونية الذي سيتم تحويل صافي أرباحك عليه بعد تأكيد اشتراكات الطلاب:</p>
+          <input type="tel" id="teacher-wallet-phone" placeholder="مثال: 010xxxxxxxx" style="margin-bottom:8px;">
+          <button type="button" class="btn-sm btn-success" onclick="saveTeacherWallet()">حفظ رقم المحفظة</button>
+        </div>
+
         <h3>➕ إضافة كورس جديد</h3>
         <form id="add-course-form">
           <input type="text" id="c-title" required placeholder="عنوان الكورس">
           <input type="text" id="c-subject" required placeholder="المادة">
           <input type="text" id="c-grade" required placeholder="المرحلة الدراسية">
           <input type="number" id="c-price" required placeholder="السعر بالجنيه">
+          <input type="url" id="c-zoom" placeholder="رابط اجتماع Zoom للحصص المباشرة (اختياري)">
+          <input type="text" id="c-zoom-schedule" placeholder="موعد الحصة اللايف (مثال: السبت والثلاثاء 8 مساءً)">
           <textarea id="c-desc" placeholder="وصف الكورس"></textarea>
           <button type="submit">إرسال للمراجعة</button>
         </form>
       </div>
       <div class="card">
-        <h3>📚 كورساتي وإضافة الدروس</h3>
+        <h3>📚 كورساتي وإضافة الدروس وحصص Zoom</h3>
         <div id="teacher-courses-list"></div>
       </div>
     </div>
@@ -207,13 +233,24 @@
         <div><strong>💳 بيانات التحويل للاشتراك في الكورسات:</strong></div>
         <div class="payment-number-row">
           <span>يرجى التحويل على الرقم: <span class="payment-number" id="platform-transfer-number">01281896861</span></span>
-          <button type="button" class="copy-btn" onclick="copyTransferNumber()">نسخ الرقم</button>
+          <button type="button" class="copy-btn" onclick="copyNumber(TRANSFER_PHONE)">نسخ الرقم</button>
         </div>
       </div>
+
+      <div class="filter-row">
+        <input type="text" id="filter-search" placeholder="🔍 ابحث باسم الكورس أو المدرس..." oninput="renderStudentCourses()">
+        <select id="filter-grade" onchange="renderStudentCourses()">
+          <option value="">كل المراحل الدراسية</option>
+        </select>
+        <select id="filter-subject" onchange="renderStudentCourses()">
+          <option value="">كل المواد</option>
+        </select>
+      </div>
+
       <div id="student-courses-list"></div>
     </div>
     <div class="card">
-      <h3>🎬 دروسي المفعّلة</h3>
+      <h3>🎬 دروسي المفعّلة وحصص Zoom المباشرة</h3>
       <div id="student-enrolled-list"></div>
     </div>
   </div>
@@ -221,25 +258,37 @@
 
 <script>
   const TRANSFER_PHONE = '01281896861';
+  const PLATFORM_COMMISSION_RATE = 20; // نسبة عمولة المنصة %
 
-  // تعبئة العلامة المائية لاسم المنصة على كامل الصفحة
   (function renderWatermark() {
     const container = document.getElementById('edrak-watermark');
     if (!container) return;
-    const count = 48;
-    container.innerHTML = Array.from({ length: count }, () =>
+    container.innerHTML = Array.from({ length: 48 }, () =>
       `<span class="watermark-text">منصة مدارك</span>`
     ).join('');
   })();
 
-  function copyTransferNumber() {
+  function copyNumber(num) {
+    if (!num) return showMsg('لا يوجد رقم متاح للنسخ');
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(TRANSFER_PHONE)
-        .then(() => showMsg('تم نسخ رقم التحويل: ' + TRANSFER_PHONE, true))
-        .catch(() => prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE));
+      navigator.clipboard.writeText(num)
+        .then(() => showMsg('تم نسخ الرقم: ' + num, true))
+        .catch(() => prompt('انسخ الرقم التالي:', num));
     } else {
-      prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE);
+      prompt('انسخ الرقم التالي:', num);
     }
+  }
+
+  function toYoutubeEmbed(url) {
+    if (!url) return null;
+    const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+    return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+  }
+
+  function setActiveAdminTab(btn) {
+    if (!btn) return;
+    document.querySelectorAll('#admin-section .tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
   }
 
   const firebaseConfig = {
@@ -259,6 +308,7 @@
   let currentUser = null;
   let currentProfile = null;
   let msgTimer = null;
+  let cachedStudentCourses = [];
 
   function showMsg(text, isOk = false) {
     const box = document.getElementById('msg-box');
@@ -278,12 +328,10 @@
 
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    console.log('محاولة تسجيل الدخول...');
     try {
       const email = document.getElementById('login-email').value.trim();
       const pass = document.getElementById('login-password').value;
       await auth.signInWithEmailAndPassword(email, pass);
-      console.log('تم تسجيل الدخول في Auth بنجاح');
     } catch (err) {
       console.error('تفاصيل خطأ الدخول:', err);
       showMsg('خطأ في الدخول: ' + err.message);
@@ -302,10 +350,11 @@
         fullName: document.getElementById('su-name').value.trim(),
         email: document.getElementById('su-email').value.trim(),
         phone: document.getElementById('su-phone').value.trim(),
+        walletPhone: '',
         role,
         isApproved: role === 'student',
         gradeLevel: document.getElementById('su-grade').value.trim(),
-        commissionRate: 20
+        commissionRate: PLATFORM_COMMISSION_RATE
       });
       showMsg('تم إنشاء الحساب بنجاح!', true);
     } catch (err) {
@@ -319,7 +368,6 @@
   }
 
   auth.onAuthStateChanged(async (user) => {
-    console.log('تغيرت حالة المصادقة:', user ? user.email : 'غير مسجل');
     if (!user) return;
     currentUser = user;
 
@@ -333,7 +381,7 @@
           email: user.email,
           role: 'admin',
           isApproved: true,
-          commissionRate: 20
+          commissionRate: PLATFORM_COMMISSION_RATE
         });
         snap = await docRef.get();
       }
@@ -356,6 +404,7 @@
           document.getElementById('teacher-pending-msg').classList.remove('hidden');
         } else {
           document.getElementById('teacher-dashboard').classList.remove('hidden');
+          document.getElementById('teacher-wallet-phone').value = currentProfile.walletPhone || '';
           loadTeacherCourses();
         }
       } else {
@@ -369,7 +418,16 @@
     }
   });
 
-  async function loadAdminTeachers() {
+  async function saveTeacherWallet() {
+    const walletPhone = document.getElementById('teacher-wallet-phone').value.trim();
+    if (!walletPhone) return showMsg('أدخل رقم المحفظة أولاً');
+    await db.collection('users').doc(currentUser.uid).update({ walletPhone });
+    currentProfile.walletPhone = walletPhone;
+    showMsg('تم حفظ رقم محفظتك بنجاح', true);
+  }
+
+  async function loadAdminTeachers(btn) {
+    setActiveAdminTab(btn);
     const snap = await db.collection('users').where('role', '==', 'teacher').get();
     const box = document.getElementById('admin-content');
     if (snap.empty) return box.innerHTML = '<p>لا يوجد مدرسين بعد.</p>';
@@ -378,7 +436,7 @@
       return `<div class="item">
         <strong>${t.fullName}</strong> - ${t.gradeLevel || ''}
         <span class="badge ${t.isApproved ? 'bg-approved' : 'bg-pending'}">${t.isApproved ? 'معتمد' : 'بانتظار الموافقة'}</span>
-        <div><small>${t.email} | ${t.phone || ''}</small></div>
+        <div><small>${t.email} | هاتف: ${t.phone || '-'} | محفظة التحويل: <strong>${t.walletPhone || 'لم يُضف بعد'}</strong></small></div>
         ${!t.isApproved ? `<button class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
       </div>`;
     }).join('');
@@ -390,7 +448,8 @@
     loadAdminTeachers();
   }
 
-  async function loadAdminCourses() {
+  async function loadAdminCourses(btn) {
+    setActiveAdminTab(btn);
     const snap = await db.collection('courses').get();
     const box = document.getElementById('admin-content');
     if (snap.empty) return box.innerHTML = '<p>لا توجد كورسات بعد.</p>';
@@ -399,6 +458,7 @@
       return `<div class="item">
         <strong>${c.title}</strong> (${c.price} ج.م) - <small>${c.teacherName || ''}</small>
         <span class="badge bg-${c.status}">${c.status}</span>
+        ${c.zoomUrl ? `<div><small>🎥 يوجد رابط Zoom مضاف</small></div>` : ''}
         <div>
           <button class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول ونشر</button>
           <button class="btn-sm btn-danger" onclick="setCourseStatus('${d.id}', 'rejected')">رفض</button>
@@ -413,131 +473,33 @@
     loadAdminCourses();
   }
 
-  async function loadAdminEnrollments() {
-    const snap = await db.collection('enrollments').get();
+  async function loadAdminEnrollments(btn) {
+    setActiveAdminTab(btn);
+    const [enrollSnap, coursesSnap, teachersSnap] = await Promise.all([
+      db.collection('enrollments').get(),
+      db.collection('courses').get(),
+      db.collection('users').where('role', '==', 'teacher').get()
+    ]);
+
     const box = document.getElementById('admin-content');
-    if (snap.empty) return box.innerHTML = '<p>لا توجد طلبات اشتراك بعد.</p>';
-    box.innerHTML = snap.docs.map(d => {
+    if (enrollSnap.empty) return box.innerHTML = '<p>لا توجد طلبات اشتراك بعد.</p>';
+
+    const courseMap = {};
+    coursesSnap.docs.forEach(d => { courseMap[d.id] = d.data(); });
+
+    const teacherWalletMap = {};
+    teachersSnap.docs.forEach(d => { teacherWalletMap[d.id] = d.data().walletPhone || ''; });
+
+    let totalActiveRevenue = 0;
+    let totalPlatformCommission = 0;
+    let totalTeachersNet = 0;
+
+    const itemsHtml = enrollSnap.docs.map(d => {
       const e = d.data();
-      return `<div class="item">
-        <strong>${e.studentName || ''}</strong> يطلب <strong>${e.courseTitle || ''}</strong>
-        <span class="badge bg-${e.status}">${e.status}</span>
-        <div><small>المبلغ: ${e.amountPaid} ج.م | المحوَّل منه: ${e.senderPhone || '-'} | ملاحظة: ${e.receiptNote || '-'}</small></div>
-        ${e.status === 'pending' ? `
-          <button class="btn-sm btn-success" onclick="setEnrollmentStatus('${d.id}', 'active')">تأكيد الدفع وتفعيل</button>
-          <button class="btn-sm btn-danger" onclick="setEnrollmentStatus('${d.id}', 'rejected')">رفض</button>
-        ` : ''}
-      </div>`;
-    }).join('');
-  }
+      const amount = Number(e.amountPaid || 0);
+      const rate = Number(e.commissionRate || PLATFORM_COMMISSION_RATE);
+      const commission = +(amount * (rate / 100)).toFixed(2);
+      const teacherNet = +(amount - commission).toFixed(2);
 
-  async function setEnrollmentStatus(id, status) {
-    await db.collection('enrollments').doc(id).update({ status });
-    showMsg('تم تحديث حالة الاشتراك', true);
-    loadAdminEnrollments();
-  }
-
-  document.getElementById('add-course-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await db.collection('courses').add({
-      teacherId: currentUser.uid,
-      teacherName: currentProfile.fullName,
-      title: document.getElementById('c-title').value,
-      subject: document.getElementById('c-subject').value,
-      gradeLevel: document.getElementById('c-grade').value,
-      price: parseFloat(document.getElementById('c-price').value),
-      description: document.getElementById('c-desc').value,
-      status: 'pending'
-    });
-    showMsg('تم إرسال الكورس للمراجعة', true);
-    e.target.reset();
-    loadTeacherCourses();
-  });
-
-  async function loadTeacherCourses() {
-    const snap = await db.collection('courses').where('teacherId', '==', currentUser.uid).get();
-    const box = document.getElementById('teacher-courses-list');
-    if (snap.empty) return box.innerHTML = '<p>لم تضف أي كورسات بعد.</p>';
-    box.innerHTML = snap.docs.map(d => {
-      const c = d.data();
-      return `<div class="item">
-        <strong>${c.title}</strong> (${c.price} ج.م) <span class="badge bg-${c.status}">${c.status}</span>
-        <div style="margin-top:8px;">
-          <input type="text" id="lt-${d.id}" placeholder="عنوان الدرس">
-          <input type="url" id="lv-${d.id}" placeholder="رابط الفيديو">
-          <button class="btn-sm" onclick="addLesson('${d.id}')">إضافة درس</button>
-        </div>
-      </div>`;
-    }).join('');
-  }
-
-  async function addLesson(courseId) {
-    const title = document.getElementById('lt-' + courseId).value;
-    const videoUrl = document.getElementById('lv-' + courseId).value;
-    if (!title || !videoUrl) return showMsg('أدخل عنوان الدرس ورابط الفيديو');
-    await db.collection('lessons').add({ courseId, title, videoUrl });
-    showMsg('تمت إضافة الدرس', true);
-    document.getElementById('lt-' + courseId).value = '';
-    document.getElementById('lv-' + courseId).value = '';
-  }
-
-  async function loadStudentCourses() {
-    const snap = await db.collection('courses').where('status', '==', 'approved').get();
-    const box = document.getElementById('student-courses-list');
-    if (snap.empty) return box.innerHTML = '<p>لا توجد كورسات منشورة حالياً.</p>';
-    box.innerHTML = snap.docs.map(d => {
-      const c = d.data();
-      return `<div class="item">
-        <strong>${c.title}</strong> - ${c.price} ج.م <br>
-        <small>${c.subject} | ${c.gradeLevel} | أ/ ${c.teacherName || ''}</small>
-        <p style="margin:6px 0; font-size:0.9rem;">${c.description || ''}</p>
-        <button class="btn-sm btn-success" onclick="requestEnroll('${d.id}', '${c.title.replace(/'/g, "\\'")}', ${c.price})">طلب اشتراك</button>
-      </div>`;
-    }).join('');
-  }
-
-  async function requestEnroll(courseId, courseTitle, price) {
-    const senderPhone = prompt(`حوّل (${price} ج.م) على الرقم: ${TRANSFER_PHONE}\nأدخل رقم الهاتف المحوَّل منه:`);
-    if (!senderPhone) return;
-    const receiptNote = prompt(`تم التحويل إلى الرقم: ${TRANSFER_PHONE}\nأدخل رقم العملية أو ملاحظة:`);
-    const enrollmentId = `${currentUser.uid}_${courseId}`;
-    await db.collection('enrollments').doc(enrollmentId).set({
-      studentId: currentUser.uid,
-      studentName: currentProfile.fullName,
-      courseId,
-      courseTitle,
-      amountPaid: price,
-      transferTo: TRANSFER_PHONE,
-      senderPhone,
-      receiptNote,
-      status: 'pending'
-    });
-    showMsg('تم إرسال طلب الاشتراك للإدارة', true);
-    loadStudentEnrolled();
-  }
-
-  async function loadStudentEnrolled() {
-    const snap = await db.collection('enrollments').where('studentId', '==', currentUser.uid).get();
-    const box = document.getElementById('student-enrolled-list');
-    if (snap.empty) return box.innerHTML = '<p>لم تشترك في أي كورس بعد.</p>';
-    let html = '';
-    for (const d of snap.docs) {
-      const e = d.data();
-      let lessonsHtml = '';
-      if (e.status === 'active') {
-        const lSnap = await db.collection('lessons').where('courseId', '==', e.courseId).get();
-        lessonsHtml = lSnap.empty
-          ? '<div><small>لا توجد دروس مضافة بعد.</small></div>'
-          : `<ul style="margin:8px 0 0; padding-right:18px;">${lSnap.docs.map(ld => `<li><a href="${ld.data().videoUrl}" target="_blank">${ld.data().title}</a></li>`).join('')}</ul>`;
-      }
-      html += `<div class="item">
-        <strong>${e.courseTitle || ''}</strong>
-        <span class="badge bg-${e.status}">${e.status === 'active' ? 'مفعّل' : (e.status === 'pending' ? 'بانتظار التأكيد' : 'مرفوض')}</span>
-        ${lessonsHtml}
-      </div>`;
-    }
-    box.innerHTML = html;
-  }
-</script>
-</body>
-</html>
+      const course = courseMap[e.courseId] || {};
+      const teacherWallet = e.teacherWalletPhone || (course.teacherId ? teacherWalletMap

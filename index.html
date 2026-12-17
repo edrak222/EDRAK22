@@ -57,7 +57,6 @@
       margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
     }
 
-    /* صورة واجهة المنصة أعلى نموذج تسجيل الدخول */
     .auth-hero-banner {
       margin-bottom: 18px;
       border-radius: 12px;
@@ -181,7 +180,7 @@
 
   <div id="auth-section" class="card">
     <div class="auth-hero-banner">
-      <img src="images/edraak-banner.jpg" alt="منصة إدراك التعليمية - تعلّم اليوم لتصنع الغد" onerror="this.style.display='none'">
+      <img src="images/edraak-banner.jpg" alt="منصة إدراك التعليمية - تعلّم اليوم لتصنع الغد">
       <div class="auth-hero-caption">تعلّم اليوم.. لتصنع الغد — سجّل دخولك أو أنشئ حسابك لبدء رحلتك التعليمية</div>
     </div>
 
@@ -877,3 +876,22 @@
                 : `<div><a href="${escapeAttr(videoHref)}" target="_blank" rel="noopener">مشاهدة الدرس</a></div>`
               }
             </div>`;
+          }).join('');
+        } else {
+          lessonsHtml = `<div style="margin-top:8px;"><small>لا توجد دروس مسجلة مضافة بعد لهذا الكورس.</small></div>`;
+        }
+      }
+
+      html += `<div class="item">
+        <strong>${escapeHtml(e.courseTitle || '')}</strong>
+        <span class="badge bg-${e.status}">${e.status === 'active' ? 'مفعّل' : (e.status === 'pending' ? 'بانتظار التأكيد' : 'مرفوض')}</span>
+        ${zoomHtml}
+        ${lessonsHtml}
+      </div>`;
+    }
+
+    box.innerHTML = html;
+  }
+</script>
+</body>
+</html>

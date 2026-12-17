@@ -224,4 +224,179 @@
 
   // تعبئة العلامة المائية لاسم المنصة على كامل الصفحة
   (function renderWatermark() {
-    const container = document
+    const container = document.getElementById('edrak-watermark');
+    if (!container) return;
+    const count = 48;
+    container.innerHTML = Array.from({ length: count }, () =>
+      `<span class="watermark-text">منصة مدارك</span>`
+    ).join('');
+  })();
+
+  function copyTransferNumber() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(TRANSFER_PHONE)
+        .then(() => showMsg('تم نسخ رقم التحويل: ' + TRANSFER_PHONE, true))
+        .catch(() => prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE));
+    } else {
+      prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE);
+    }
+  }
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBLVq6Q6UUyb512iH6sdLKTsV9iocN5YOQ",
+    authDomain: "edrak-6bba5.firebaseapp.com",
+    projectId: "edrak-6bba5",
+    storageBucket: "edrak-6bba5.firebasestorage.app",
+    messagingSenderId: "871547147549",
+    appId: "1:871547147549:web:d48d873fed047bdecd7df4",
+    measurementId: "G-7QRZH02ZP7"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let currentUser = null;
+  let currentProfile = null;
+  let msgTimer = null;
+
+  function showMsg(text, isOk = false) {
+    const box = document.getElementById('msg-box');
+    box.textContent = text;
+    box.className = 'alert ' + (isOk ? 'alert-ok' : '');
+    box.classList.remove('hidden');
+    if (msgTimer) clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => box.classList.add('hidden'), 6000);
+  }
+
+  function switchAuthTab(tab, btn) {
+    document.querySelectorAll('#auth-section .tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('signup-form').classList.toggle('hidden', tab !== 'signup');
+  }
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    console.log('محاولة تسجيل الدخول...');
+    try {
+      const email = document.getElementById('login-email').value.trim();
+      const pass = document.getElementById('login-password').value;
+      await auth.signInWithEmailAndPassword(email, pass);
+      console.log('تم تسجيل الدخول في Auth بنجاح');
+    } catch (err) {
+      console.error('تفاصيل خطأ الدخول:', err);
+      showMsg('خطأ في الدخول: ' + err.message);
+    }
+  });
+
+  document.getElementById('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const role = document.getElementById('su-role').value;
+      const res = await auth.createUserWithEmailAndPassword(
+        document.getElementById('su-email').value.trim(),
+        document.getElementById('su-password').value
+      );
+      await db.collection('users').doc(res.user.uid).set({
+        fullName: document.getElementById('su-name').value.trim(),
+        email: document.getElementById('su-email').value.trim(),
+        phone: document.getElementById('su-phone').value.trim(),
+        role,
+        isApproved: role === 'student',
+        gradeLevel: document.getElementById('su-grade').value.trim(),
+        commissionRate: 20
+      });
+      showMsg('تم إنشاء الحساب بنجاح!', true);
+    } catch (err) {
+      console.error('تفاصيل خطأ التسجيل:', err);
+      showMsg('خطأ في التسجيل: ' + err.message);
+    }
+  });
+
+  function logout() {
+    auth.signOut().then(() => location.reload());
+  }
+
+  auth.onAuthStateChanged(async (user) => {
+    console.log('تغيرت حالة المصادقة:', user ? user.email : 'غير مسجل');
+    if (!user) return;
+    currentUser = user;
+
+    try {
+      const docRef = db.collection('users').doc(user.uid);
+      let snap = await docRef.get();
+
+      if (!snap.exists && user.email === 'abokhadramahmoud52@gmail.com') {
+        await docRef.set({
+          fullName: 'أدمن المنصة',
+          email: user.email,
+          role: 'admin',
+          isApproved: true,
+          commissionRate: 20
+        });
+        snap = await docRef.get();
+      }
+
+      if (!snap.exists) {
+        return showMsg('تعذر تحميل بيانات الحساب (المستند غير موجود في users)');
+      }
+
+      currentProfile = snap.data();
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('user-bar').classList.remove('hidden');
+      document.getElementById('user-role-badge').textContent = `${currentProfile.fullName} (${currentProfile.role})`;
+
+      if (currentProfile.role === 'admin') {
+        document.getElementById('admin-section').classList.remove('hidden');
+        loadAdminTeachers();
+      } else if (currentProfile.role === 'teacher') {
+        document.getElementById('teacher-section').classList.remove('hidden');
+        if (!currentProfile.isApproved) {
+          document.getElementById('teacher-pending-msg').classList.remove('hidden');
+        } else {
+          document.getElementById('teacher-dashboard').classList.remove('hidden');
+          loadTeacherCourses();
+        }
+      } else {
+        document.getElementById('student-section').classList.remove('hidden');
+        loadStudentCourses();
+        loadStudentEnrolled();
+      }
+    } catch (err) {
+      console.error('خطأ أثناء قراءة بيانات المستخدم:', err);
+      showMsg('تعذر تحميل بيانات الحساب: ' + err.message);
+    }
+  });
+
+  async function loadAdminTeachers() {
+    const snap = await db.collection('users').where('role', '==', 'teacher').get();
+    const box = document.getElementById('admin-content');
+    if (snap.empty) return box.innerHTML = '<p>لا يوجد مدرسين بعد.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const t = d.data();
+      return `<div class="item">
+        <strong>${t.fullName}</strong> -${t.gradeLevel || ''}
+        <span class="badge ${t.isApproved ? 'bg-approved' : 'bg-pending'}">${t.isApproved ? 'معتمد' : 'بانتظار الموافقة'}</span>
+        <div><small>${t.email} | ${t.phone \vert{}\vert{} ''}</small></div>${!t.isApproved ? `<button class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  async function approveTeacher(id) {
+    await db.collection('users').doc(id).update({ isApproved: true });
+    showMsg('تم اعتماد المدرس', true);
+    loadAdminTeachers();
+  }
+
+  async function loadAdminCourses() {
+    const snap = await db.collection('courses').get();
+    const box = document.getElementById('admin-content');
+    if (snap.empty) return box.innerHTML = '<p>لا توجد كورسات بعد.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const c = d.data();
+      return `<div class="item">
+        <strong>${c.title}</strong> (${c.price} ج.م) - <small>${c.teacherName || ''}</small>
+        <span class="badge bg-${c.status}">${c.status}</span>
+        <div>
+          <button class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول

@@ -20,13 +20,38 @@
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    /* علامة مائية تغطي الصفحة بالكامل دون التأثير على النقر أو التمرير */
+    #edrak-watermark {
+      position: fixed;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      z-index: 9999;
+      pointer-events: none;
+      user-select: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      align-items: center;
+      justify-items: center;
+      gap: 48px;
+      transform: rotate(-22deg);
+    }
+    .watermark-text {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: rgba(15, 23, 42, 0.055);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
     header {
       background: var(--primary); color: #fff; padding: 14px 20px;
       display: flex; justify-content: space-between; align-items: center;
       position: sticky; top: 0; z-index: 100;
     }
     header h1 { margin: 0; font-size: 1.2rem; }
-    .container { max-width: 900px; margin: 20px auto; padding: 0 15px; }
+    .container { max-width: 900px; margin: 20px auto; padding: 0 15px; position: relative; z-index: 1; }
     .card {
       background: var(--card); border-radius: 12px; padding: 20px;
       margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
@@ -58,9 +83,41 @@
     .alert { padding: 10px; border-radius: 8px; margin-bottom: 12px; background: #fee2e2; color: #991b1b; }
     .alert-ok { background: #dcfce7; color: #166534; }
     .logout-btn { width: auto; margin: 0; padding: 6px 14px; background: rgba(255,255,255,0.2); }
+
+    .payment-box {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .payment-number-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .payment-number {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      direction: ltr;
+      display: inline-block;
+    }
+    .copy-btn {
+      width: auto;
+      margin: 0;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      background: var(--primary);
+    }
   </style>
 </head>
 <body>
+
+<div id="edrak-watermark" aria-hidden="true"></div>
 
 <header>
   <h1>🎓 منصة مدارك</h1>
@@ -146,6 +203,13 @@
   <div id="student-section" class="hidden">
     <div class="card">
       <h2>📖 الكورسات المتاحة</h2>
+      <div class="payment-box">
+        <div><strong>💳 بيانات التحويل للاشتراك في الكورسات:</strong></div>
+        <div class="payment-number-row">
+          <span>يرجى التحويل على الرقم: <span class="payment-number" id="platform-transfer-number">01281896861</span></span>
+          <button type="button" class="copy-btn" onclick="copyTransferNumber()">نسخ الرقم</button>
+        </div>
+      </div>
       <div id="student-courses-list"></div>
     </div>
     <div class="card">
@@ -156,6 +220,28 @@
 </div>
 
 <script>
+  const TRANSFER_PHONE = '01281896861';
+
+  // تعبئة العلامة المائية لاسم المنصة على كامل الصفحة
+  (function renderWatermark() {
+    const container = document.getElementById('edrak-watermark');
+    if (!container) return;
+    const count = 48;
+    container.innerHTML = Array.from({ length: count }, () =>
+      `<span class="watermark-text">منصة مدارك</span>`
+    ).join('');
+  })();
+
+  function copyTransferNumber() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(TRANSFER_PHONE)
+        .then(() => showMsg('تم نسخ رقم التحويل: ' + TRANSFER_PHONE, true))
+        .catch(() => prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE));
+    } else {
+      prompt('انسخ رقم التحويل التالي:', TRANSFER_PHONE);
+    }
+  }
+
   const firebaseConfig = {
     apiKey: "AIzaSyBLVq6Q6UUyb512iH6sdLKTsV9iocN5YOQ",
     authDomain: "edrak-6bba5.firebaseapp.com",
@@ -321,7 +407,7 @@
       return `<div class="item">
         <strong>${e.studentName || ''}</strong> يطلب <strong>${e.courseTitle || ''}</strong>
         <span class="badge bg-${e.status}">${e.status}</span>
-        <div><small>المبلغ: ${e.amountPaid} ج.م | المحوَّل منه: ${e.senderPhone || '-'} | ملاحظة: ${e.receiptNote || '-'}</small></div>
+        <div><small>المبلغ: ${e.amountPaid} ج.م | المحوَّل منه: ${e.senderPhone || '-'} | ملاحظة: ${e.receiptNote || '-'}</small></div>
         ${e.status === 'pending' ? `
           <button class="btn-sm btn-success" onclick="setEnrollmentStatus('${d.id}', 'active')">تأكيد الدفع وتفعيل</button>
           <button class="btn-sm btn-danger" onclick="setEnrollmentStatus('${d.id}', 'rejected')">رفض</button>
@@ -396,15 +482,16 @@
   }
 
   async function requestEnroll(courseId, courseTitle, price) {
-    const senderPhone = prompt('أدخل رقم الهاتف المحوَّل منه:');
+    const senderPhone = prompt(`حوّل (${price} ج.م) على الرقم: ${TRANSFER_PHONE}\nأدخل رقم الهاتف المحوَّل منه:`);
     if (!senderPhone) return;
-    const receiptNote = prompt('أدخل رقم العملية أو ملاحظة:');
+    const receiptNote = prompt(`تم التحويل إلى الرقم: ${TRANSFER_PHONE}\nأدخل رقم العملية أو ملاحظة:`);
     await db.collection('enrollments').add({
       studentId: currentUser.uid,
       studentName: currentProfile.fullName,
       courseId,
       courseTitle,
       amountPaid: price,
+      transferTo: TRANSFER_PHONE,
       senderPhone,
       receiptNote,
       status: 'pending'

@@ -149,8 +149,8 @@
 
   <div id="auth-section" class="card">
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchAuthTab('login', this)">تسجيل الدخول</button>
-      <button class="tab-btn" onclick="switchAuthTab('signup', this)">إنشاء حساب جديد</button>
+      <button type="button" class="tab-btn active" onclick="switchAuthTab('login', this)">تسجيل الدخول</button>
+      <button type="button" class="tab-btn" onclick="switchAuthTab('signup', this)">إنشاء حساب جديد</button>
     </div>
 
     <form id="login-form">
@@ -185,9 +185,9 @@
     <div class="card">
       <h2>🛠️ لوحة تحكم الأدمن</h2>
       <div class="tabs">
-        <button class="tab-btn active" onclick="loadAdminTeachers(this)">طلبات المدرسين</button>
-        <button class="tab-btn" onclick="loadAdminCourses(this)">مراجعة الكورسات</button>
-        <button class="tab-btn" onclick="loadAdminEnrollments(this)">طلبات الدفع والعمولات</button>
+        <button type="button" class="tab-btn active" onclick="loadAdminTeachers(this)">طلبات المدرسين</button>
+        <button type="button" class="tab-btn" onclick="loadAdminCourses(this)">مراجعة الكورسات</button>
+        <button type="button" class="tab-btn" onclick="loadAdminEnrollments(this)">طلبات الدفع والعمولات</button>
       </div>
       <div id="admin-content"></div>
     </div>
@@ -258,7 +258,32 @@
 
 <script>
   const TRANSFER_PHONE = '01281896861';
-  const PLATFORM_COMMISSION_RATE = 20; // نسبة عمولة المنصة %
+  const PLATFORM_COMMISSION_RATE = 20;
+
+  let currentUser = null;
+  let currentProfile = null;
+  let msgTimer = null;
+  let cachedStudentCourses = [];
+
+  function showMsg(text, isOk = false) {
+    const box = document.getElementById('msg-box');
+    if (!box) return;
+    box.textContent = text;
+    box.className = 'alert ' + (isOk ? 'alert-ok' : '');
+    box.classList.remove('hidden');
+    if (msgTimer) clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => box.classList.add('hidden'), 7000);
+  }
+
+  window.onerror = function(msg, src, line) {
+    showMsg('خطأ في الصفحة (سطر ' + line + '): ' + msg);
+    return false;
+  };
+
+  window.addEventListener('unhandledrejection', function(event) {
+    const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || '');
+    showMsg('خطأ غير متوقع: ' + reason);
+  });
 
   (function renderWatermark() {
     const container = document.getElementById('edrak-watermark');
@@ -305,23 +330,9 @@
   const auth = firebase.auth();
   const db = firebase.firestore();
 
-  let currentUser = null;
-  let currentProfile = null;
-  let msgTimer = null;
-  let cachedStudentCourses = [];
-
-  function showMsg(text, isOk = false) {
-    const box = document.getElementById('msg-box');
-    box.textContent = text;
-    box.className = 'alert ' + (isOk ? 'alert-ok' : '');
-    box.classList.remove('hidden');
-    if (msgTimer) clearTimeout(msgTimer);
-    msgTimer = setTimeout(() => box.classList.add('hidden'), 6000);
-  }
-
   function switchAuthTab(tab, btn) {
     document.querySelectorAll('#auth-section .tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    if (btn) btn.classList.add('active');
     document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
     document.getElementById('signup-form').classList.toggle('hidden', tab !== 'signup');
   }
@@ -333,7 +344,6 @@
       const pass = document.getElementById('login-password').value;
       await auth.signInWithEmailAndPassword(email, pass);
     } catch (err) {
-      console.error('تفاصيل خطأ الدخول:', err);
       showMsg('خطأ في الدخول: ' + err.message);
     }
   });
@@ -358,7 +368,6 @@
       });
       showMsg('تم إنشاء الحساب بنجاح!', true);
     } catch (err) {
-      console.error('تفاصيل خطأ التسجيل:', err);
       showMsg('خطأ في التسجيل: ' + err.message);
     }
   });
@@ -413,7 +422,6 @@
         loadStudentEnrolled();
       }
     } catch (err) {
-      console.error('خطأ أثناء قراءة بيانات المستخدم:', err);
       showMsg('تعذر تحميل بيانات الحساب: ' + err.message);
     }
   });
@@ -437,7 +445,7 @@
         <strong>${t.fullName}</strong> - ${t.gradeLevel || ''}
         <span class="badge ${t.isApproved ? 'bg-approved' : 'bg-pending'}">${t.isApproved ? 'معتمد' : 'بانتظار الموافقة'}</span>
         <div><small>${t.email} | هاتف: ${t.phone || '-'} | محفظة التحويل: <strong>${t.walletPhone || 'لم يُضف بعد'}</strong></small></div>
-        ${!t.isApproved ? `<button class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
+        ${!t.isApproved ? `<button type="button" class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -460,8 +468,8 @@
         <span class="badge bg-${c.status}">${c.status}</span>
         ${c.zoomUrl ? `<div><small>🎥 يوجد رابط Zoom مضاف</small></div>` : ''}
         <div>
-          <button class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول ونشر</button>
-          <button class="btn-sm btn-danger" onclick="setCourseStatus('${d.id}', 'rejected')">رفض</button>
+          <button type="button" class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول ونشر</button>
+          <button type="button" class="btn-sm btn-danger" onclick="setCourseStatus('${d.id}', 'rejected')">رفض</button>
         </div>
       </div>`;
     }).join('');
@@ -502,4 +510,223 @@
       const teacherNet = +(amount - commission).toFixed(2);
 
       const course = courseMap[e.courseId] || {};
-      const teacherWallet = e.teacherWalletPhone || (course.teacherId ? teacherWalletMap
+      const teacherWallet = e.teacherWalletPhone || (course.teacherId ? teacherWalletMap[course.teacherId] : '') || 'لم يُضف بعد';
+
+      if (e.status === 'active') {
+        totalActiveRevenue += amount;
+        totalPlatformCommission += commission;
+        totalTeachersNet += teacherNet;
+      }
+
+      return `<div class="item">
+        <strong>${e.studentName || ''}</strong> يطلب <strong>${e.courseTitle || ''}</strong>
+        <span class="badge bg-${e.status}">${e.status === 'active' ? 'مفعّل' : (e.status === 'pending' ? 'بانتظار التأكيد' : 'مرفوض')}</span>
+        <div><small>المبلغ: <strong>${amount} ج.م</strong> | عمولة المنصة (${rate}%): <strong>${commission} ج.م</strong> | صافي المدرس: <strong>${teacherNet} ج.م</strong></small></div>
+        <div><small>محفظة المدرس (${course.teacherName || 'مدرس'}): <strong>${teacherWallet}</strong>
+          ${teacherWallet !== 'لم يُضف بعد' ? `<button type="button" class="btn-sm" onclick="copyNumber('${teacherWallet}')">نسخ محفظة المدرس</button>` : ''}
+        </small></div>
+        <div><small>المحوَّل منه: ${e.senderPhone || '-'} | ملاحظة: ${e.receiptNote || '-'}</small></div>
+        ${e.status === 'pending' ? `
+          <button type="button" class="btn-sm btn-success" onclick="setEnrollmentStatus('${d.id}', 'active')">تأكيد الدفع وتفعيل</button>
+          <button type="button" class="btn-sm btn-danger" onclick="setEnrollmentStatus('${d.id}', 'rejected')">رفض</button>
+        ` : ''}
+      </div>`;
+    }).join('');
+
+    box.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-box"><div>إجمالي المفعّل</div><div class="val">${totalActiveRevenue.toFixed(2)} ج.م</div></div>
+        <div class="stat-box"><div>عمولة المنصة (${PLATFORM_COMMISSION_RATE}%)</div><div class="val">${totalPlatformCommission.toFixed(2)} ج.م</div></div>
+        <div class="stat-box"><div>صافي المدرسين</div><div class="val">${totalTeachersNet.toFixed(2)} ج.م</div></div>
+      </div>
+      ${itemsHtml}
+    `;
+  }
+
+  async function setEnrollmentStatus(id, status) {
+    await db.collection('enrollments').doc(id).update({ status });
+    showMsg('تم تحديث حالة الاشتراك', true);
+    loadAdminEnrollments();
+  }
+
+  document.getElementById('add-course-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await db.collection('courses').add({
+      teacherId: currentUser.uid,
+      teacherName: currentProfile.fullName,
+      title: document.getElementById('c-title').value,
+      subject: document.getElementById('c-subject').value,
+      gradeLevel: document.getElementById('c-grade').value,
+      price: parseFloat(document.getElementById('c-price').value),
+      zoomUrl: document.getElementById('c-zoom').value.trim(),
+      zoomSchedule: document.getElementById('c-zoom-schedule').value.trim(),
+      description: document.getElementById('c-desc').value,
+      status: 'pending'
+    });
+    showMsg('تم إرسال الكورس للمراجعة', true);
+    e.target.reset();
+    loadTeacherCourses();
+  });
+
+  async function loadTeacherCourses() {
+    const snap = await db.collection('courses').where('teacherId', '==', currentUser.uid).get();
+    const box = document.getElementById('teacher-courses-list');
+    if (snap.empty) return box.innerHTML = '<p>لم تضف أي كورسات بعد.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const c = d.data();
+      return `<div class="item">
+        <strong>${c.title}</strong> (${c.price} ج.م) <span class="badge bg-${c.status}">${c.status}</span>
+
+        <div class="zoom-box">
+          <strong>🎥 رابط حصة Zoom المباشرة (يظهر للطلاب المفعّلين فقط)</strong>
+          <input type="url" id="zu-${d.id}" value="${(c.zoomUrl || '').replace(/"/g, '&quot;')}" placeholder="https://zoom.us/j/...">
+          <input type="text" id="zs-${d.id}" value="${(c.zoomSchedule || '').replace(/"/g, '&quot;')}" placeholder="موعد الحصة (مثال: الأحد 7 مساءً)">
+          <button type="button" class="btn-sm btn-zoom" onclick="saveZoomInfo('${d.id}')">حفظ رابط وموعد Zoom</button>
+          ${c.zoomUrl ? `<a class="btn-sm btn-zoom" href="${c.zoomUrl}" target="_blank" rel="noopener">بدء / دخول الاجتماع</a>` : ''}
+        </div>
+
+        <div style="margin-top:10px;">
+          <strong>➕ إضافة درس مسجل:</strong>
+          <input type="text" id="lt-${d.id}" placeholder="عنوان الدرس">
+          <input type="url" id="lv-${d.id}" placeholder="رابط الفيديو (YouTube أو غيره)">
+          <button type="button" class="btn-sm" onclick="addLesson('${d.id}')">إضافة درس</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function saveZoomInfo(courseId) {
+    const zoomUrl = document.getElementById('zu-' + courseId).value.trim();
+    const zoomSchedule = document.getElementById('zs-' + courseId).value.trim();
+    await db.collection('courses').doc(courseId).update({ zoomUrl, zoomSchedule });
+    showMsg('تم حفظ رابط وموعد Zoom بنجاح', true);
+    loadTeacherCourses();
+  }
+
+  async function addLesson(courseId) {
+    const title = document.getElementById('lt-' + courseId).value;
+    const videoUrl = document.getElementById('lv-' + courseId).value;
+    if (!title || !videoUrl) return showMsg('أدخل عنوان الدرس ورابط الفيديو');
+    await db.collection('lessons').add({ courseId, title, videoUrl });
+    showMsg('تمت إضافة الدرس', true);
+    document.getElementById('lt-' + courseId).value = '';
+    document.getElementById('lv-' + courseId).value = '';
+  }
+
+  async function loadStudentCourses() {
+    const snap = await db.collection('courses').where('status', '==', 'approved').get();
+    cachedStudentCourses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const grades = [...new Set(cachedStudentCourses.map(c => c.gradeLevel).filter(Boolean))];
+    const subjects = [...new Set(cachedStudentCourses.map(c => c.subject).filter(Boolean))];
+
+    document.getElementById('filter-grade').innerHTML =
+      `<option value="">كل المراحل الدراسية</option>` + grades.map(g => `<option value="${g}">${g}</option>`).join('');
+    document.getElementById('filter-subject').innerHTML =
+      `<option value="">كل المواد</option>` + subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+
+    renderStudentCourses();
+  }
+
+  function renderStudentCourses() {
+    const box = document.getElementById('student-courses-list');
+    const q = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+    const grade = document.getElementById('filter-grade').value;
+    const subject = document.getElementById('filter-subject').value;
+
+    const filtered = cachedStudentCourses.filter(c => {
+      const matchQ = !q ||
+        (c.title || '').toLowerCase().includes(q) ||
+        (c.teacherName || '').toLowerCase().includes(q);
+      const matchG = !grade || c.gradeLevel === grade;
+      const matchS = !subject || c.subject === subject;
+      return matchQ && matchG && matchS;
+    });
+
+    if (!filtered.length) return box.innerHTML = '<p>لا توجد كورسات مطابقة للبحث حالياً.</p>';
+
+    box.innerHTML = filtered.map(c => `
+      <div class="item">
+        <strong>${c.title}</strong> - ${c.price} ج.م <br>
+        <small>${c.subject} | ${c.gradeLevel} | أ/ ${c.teacherName || ''}</small>
+        <p style="margin:6px 0; font-size:0.9rem;">${c.description || ''}</p>
+        ${c.zoomUrl ? `<div style="margin-bottom:6px;"><small>🎥 يشمل حصص تفاعلية مباشرة عبر Zoom (يتاح الرابط بعد التفعيل)</small></div>` : ''}
+        <button type="button" class="btn-sm btn-success" onclick="requestEnroll('${c.id}', '${encodeURIComponent(c.title || '')}', ${c.price})">طلب اشتراك</button>
+      </div>
+    `).join('');
+  }
+
+  async function requestEnroll(courseId, encodedTitle, price) {
+    const courseTitle = decodeURIComponent(encodedTitle);
+    const senderPhone = prompt(`حوّل (${price} ج.م) على الرقم: ${TRANSFER_PHONE}\nأدخل رقم الهاتف المحوَّل منه:`);
+    if (!senderPhone) return;
+    const receiptNote = prompt(`تم التحويل إلى الرقم: ${TRANSFER_PHONE}\nأدخل رقم العملية أو ملاحظة:`);
+    const enrollmentId = `${currentUser.uid}_${courseId}`;
+    await db.collection('enrollments').doc(enrollmentId).set({
+      studentId: currentUser.uid,
+      studentName: currentProfile.fullName,
+      courseId,
+      courseTitle,
+      amountPaid: price,
+      commissionRate: PLATFORM_COMMISSION_RATE,
+      transferTo: TRANSFER_PHONE,
+      senderPhone,
+      receiptNote,
+      status: 'pending'
+    });
+    showMsg('تم إرسال طلب الاشتراك للإدارة', true);
+    loadStudentEnrolled();
+  }
+
+  async function loadStudentEnrolled() {
+    const snap = await db.collection('enrollments').where('studentId', '==', currentUser.uid).get();
+    const box = document.getElementById('student-enrolled-list');
+    if (snap.empty) return box.innerHTML = '<p>لم تشترك في أي كورس بعد.</p>';
+    let html = '';
+    for (const d of snap.docs) {
+      const e = d.data();
+      let lessonsHtml = '';
+      let zoomHtml = '';
+
+      if (e.status === 'active') {
+        const cSnap = await db.collection('courses').doc(e.courseId).get();
+        if (cSnap.exists) {
+          const cData = cSnap.data();
+          if (cData.zoomUrl) {
+            zoomHtml = `
+              <div class="zoom-box">
+                <div><strong>🎥 حصة Zoom المباشرة مع المدرس</strong></div>
+                ${cData.zoomSchedule ? `<div><small>الموعد: ${cData.zoomSchedule}</small></div>` : ''}
+                <a class="btn-zoom" href="${cData.zoomUrl}" target="_blank" rel="noopener">دخول حصة Zoom الآن</a>
+              </div>
+            `;
+          }
+        }
+
+        const lSnap = await db.collection('lessons').where('courseId', '==', e.courseId).get();
+        lessonsHtml = lSnap.empty
+          ? '<div><small>لا توجد دروس مسجلة مضافة بعد.</small></div>'
+          : `<div style="margin-top:8px;">${lSnap.docs.map(ld => {
+              const lesson = ld.data();
+              const embedUrl = toYoutubeEmbed(lesson.videoUrl);
+              return `
+                <div style="margin-bottom:10px;">
+                  <strong>🎬 ${lesson.title}</strong> - <a href="${lesson.videoUrl}" target="_blank" rel="noopener">فتح الرابط</a>
+                  ${embedUrl ? `<iframe class="lesson-video" src="${embedUrl}" allowfullscreen></iframe>` : ''}
+                </div>
+              `;
+            }).join('')}</div>`;
+      }
+
+      html += `<div class="item">
+        <strong>${e.courseTitle || ''}</strong>
+        <span class="badge bg-${e.status}">${e.status === 'active' ? 'مفعّل' : (e.status === 'pending' ? 'بانتظار التأكيد' : 'مرفوض')}</span>
+        ${zoomHtml}
+        ${lessonsHtml}
+      </div>`;
+    }
+    box.innerHTML = html;
+  }
+</script>
+</body>
+</html>

@@ -376,9 +376,10 @@
     box.innerHTML = snap.docs.map(d => {
       const t = d.data();
       return `<div class="item">
-        <strong>${t.fullName}</strong> -${t.gradeLevel || ''}
+        <strong>${t.fullName}</strong> - ${t.gradeLevel || ''}
         <span class="badge ${t.isApproved ? 'bg-approved' : 'bg-pending'}">${t.isApproved ? 'معتمد' : 'بانتظار الموافقة'}</span>
-        <div><small>${t.email} | ${t.phone \vert{}\vert{} ''}</small></div>${!t.isApproved ? `<button class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
+        <div><small>${t.email} | ${t.phone || ''}</small></div>
+        ${!t.isApproved ? `<button class="btn-sm btn-success" onclick="approveTeacher('${d.id}')">اعتماد المدرس</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -399,4 +400,144 @@
         <strong>${c.title}</strong> (${c.price} ج.م) - <small>${c.teacherName || ''}</small>
         <span class="badge bg-${c.status}">${c.status}</span>
         <div>
-          <button class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول
+          <button class="btn-sm btn-success" onclick="setCourseStatus('${d.id}', 'approved')">قبول ونشر</button>
+          <button class="btn-sm btn-danger" onclick="setCourseStatus('${d.id}', 'rejected')">رفض</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function setCourseStatus(id, status) {
+    await db.collection('courses').doc(id).update({ status });
+    showMsg('تم تحديث حالة الكورس', true);
+    loadAdminCourses();
+  }
+
+  async function loadAdminEnrollments() {
+    const snap = await db.collection('enrollments').get();
+    const box = document.getElementById('admin-content');
+    if (snap.empty) return box.innerHTML = '<p>لا توجد طلبات اشتراك بعد.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const e = d.data();
+      return `<div class="item">
+        <strong>${e.studentName || ''}</strong> يطلب <strong>${e.courseTitle || ''}</strong>
+        <span class="badge bg-${e.status}">${e.status}</span>
+        <div><small>المبلغ: ${e.amountPaid} ج.م | المحوَّل منه: ${e.senderPhone || '-'} | ملاحظة: ${e.receiptNote || '-'}</small></div>
+        ${e.status === 'pending' ? `
+          <button class="btn-sm btn-success" onclick="setEnrollmentStatus('${d.id}', 'active')">تأكيد الدفع وتفعيل</button>
+          <button class="btn-sm btn-danger" onclick="setEnrollmentStatus('${d.id}', 'rejected')">رفض</button>
+        ` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  async function setEnrollmentStatus(id, status) {
+    await db.collection('enrollments').doc(id).update({ status });
+    showMsg('تم تحديث حالة الاشتراك', true);
+    loadAdminEnrollments();
+  }
+
+  document.getElementById('add-course-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await db.collection('courses').add({
+      teacherId: currentUser.uid,
+      teacherName: currentProfile.fullName,
+      title: document.getElementById('c-title').value,
+      subject: document.getElementById('c-subject').value,
+      gradeLevel: document.getElementById('c-grade').value,
+      price: parseFloat(document.getElementById('c-price').value),
+      description: document.getElementById('c-desc').value,
+      status: 'pending'
+    });
+    showMsg('تم إرسال الكورس للمراجعة', true);
+    e.target.reset();
+    loadTeacherCourses();
+  });
+
+  async function loadTeacherCourses() {
+    const snap = await db.collection('courses').where('teacherId', '==', currentUser.uid).get();
+    const box = document.getElementById('teacher-courses-list');
+    if (snap.empty) return box.innerHTML = '<p>لم تضف أي كورسات بعد.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const c = d.data();
+      return `<div class="item">
+        <strong>${c.title}</strong> (${c.price} ج.م) <span class="badge bg-${c.status}">${c.status}</span>
+        <div style="margin-top:8px;">
+          <input type="text" id="lt-${d.id}" placeholder="عنوان الدرس">
+          <input type="url" id="lv-${d.id}" placeholder="رابط الفيديو">
+          <button class="btn-sm" onclick="addLesson('${d.id}')">إضافة درس</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function addLesson(courseId) {
+    const title = document.getElementById('lt-' + courseId).value;
+    const videoUrl = document.getElementById('lv-' + courseId).value;
+    if (!title || !videoUrl) return showMsg('أدخل عنوان الدرس ورابط الفيديو');
+    await db.collection('lessons').add({ courseId, title, videoUrl });
+    showMsg('تمت إضافة الدرس', true);
+    document.getElementById('lt-' + courseId).value = '';
+    document.getElementById('lv-' + courseId).value = '';
+  }
+
+  async function loadStudentCourses() {
+    const snap = await db.collection('courses').where('status', '==', 'approved').get();
+    const box = document.getElementById('student-courses-list');
+    if (snap.empty) return box.innerHTML = '<p>لا توجد كورسات منشورة حالياً.</p>';
+    box.innerHTML = snap.docs.map(d => {
+      const c = d.data();
+      return `<div class="item">
+        <strong>${c.title}</strong> - ${c.price} ج.م <br>
+        <small>${c.subject} | ${c.gradeLevel} | أ/ ${c.teacherName || ''}</small>
+        <p style="margin:6px 0; font-size:0.9rem;">${c.description || ''}</p>
+        <button class="btn-sm btn-success" onclick="requestEnroll('${d.id}', '${c.title.replace(/'/g, "\\'")}', ${c.price})">طلب اشتراك</button>
+      </div>`;
+    }).join('');
+  }
+
+  async function requestEnroll(courseId, courseTitle, price) {
+    const senderPhone = prompt(`حوّل (${price} ج.م) على الرقم: ${TRANSFER_PHONE}\nأدخل رقم الهاتف المحوَّل منه:`);
+    if (!senderPhone) return;
+    const receiptNote = prompt(`تم التحويل إلى الرقم: ${TRANSFER_PHONE}\nأدخل رقم العملية أو ملاحظة:`);
+    const enrollmentId = `${currentUser.uid}_${courseId}`;
+    await db.collection('enrollments').doc(enrollmentId).set({
+      studentId: currentUser.uid,
+      studentName: currentProfile.fullName,
+      courseId,
+      courseTitle,
+      amountPaid: price,
+      transferTo: TRANSFER_PHONE,
+      senderPhone,
+      receiptNote,
+      status: 'pending'
+    });
+    showMsg('تم إرسال طلب الاشتراك للإدارة', true);
+    loadStudentEnrolled();
+  }
+
+  async function loadStudentEnrolled() {
+    const snap = await db.collection('enrollments').where('studentId', '==', currentUser.uid).get();
+    const box = document.getElementById('student-enrolled-list');
+    if (snap.empty) return box.innerHTML = '<p>لم تشترك في أي كورس بعد.</p>';
+    let html = '';
+    for (const d of snap.docs) {
+      const e = d.data();
+      let lessonsHtml = '';
+      if (e.status === 'active') {
+        const lSnap = await db.collection('lessons').where('courseId', '==', e.courseId).get();
+        lessonsHtml = lSnap.empty
+          ? '<div><small>لا توجد دروس مضافة بعد.</small></div>'
+          : `<ul style="margin:8px 0 0; padding-right:18px;">${lSnap.docs.map(ld => `<li><a href="${ld.data().videoUrl}" target="_blank">${ld.data().title}</a></li>`).join('')}</ul>`;
+      }
+      html += `<div class="item">
+        <strong>${e.courseTitle || ''}</strong>
+        <span class="badge bg-${e.status}">${e.status === 'active' ? 'مفعّل' : (e.status === 'pending' ? 'بانتظار التأكيد' : 'مرفوض')}</span>
+        ${lessonsHtml}
+      </div>`;
+    }
+    box.innerHTML = html;
+  }
+</script>
+</body>
+</html>
